@@ -1,3 +1,4 @@
+import { logger } from '../../lib/logger.js';
 import { randomBytes } from 'node:crypto';
 import { discordAuthorizeUrl, discordUserFromCode, type DiscordUser } from '../../ingest/discord.js';
 import { config } from '../../lib/config.js';
@@ -33,7 +34,14 @@ export const discordService = {
     if (!row) return { redirect: '/link?discord=expired' };
     if (params.error || !params.code) return { redirect: row.mode === 'link' ? '/settings?discord=cancelled' : '/link?discord=cancelled' };
 
-    const user = await discordUserFromCode(params.code);
+    let user;
+    try {
+      user = await discordUserFromCode(params.code);
+    } catch (err) {
+      // Send the browser back to a page that explains, instead of a bare 502
+      logger.warn({ err: (err as Error).message }, 'discord sign-in failed');
+      return { redirect: row.mode === 'link' ? '/settings?discord=unavailable' : '/link?discord=unavailable' };
+    }
 
     if (row.mode === 'link') {
       const accountId = row.accountId!;

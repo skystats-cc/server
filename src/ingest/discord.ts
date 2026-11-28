@@ -29,7 +29,13 @@ export async function discordUserFromCode(code: string): Promise<DiscordUser> {
         client_secret: config.DISCORD_CLIENT_SECRET,
       }),
     });
-    if (!res.ok) throw new UpstreamError(res.status, 'discord oauth2/token');
+    if (!res.ok) {
+      // Discord's error code (e.g. invalid_client = wrong DISCORD_CLIENT_SECRET, invalid_grant =
+      // redirect URI mismatch or a reused code). Never includes secrets.
+      const body = (await res.json().catch(() => ({}))) as { error?: unknown };
+      const reason = typeof body.error === 'string' ? body.error.slice(0, 40) : 'unknown';
+      throw new UpstreamError(res.status, `discord oauth2/token (${reason})`);
+    }
     const token = tokenSchema.parse(await res.json());
     const me = await fetch(`${base()}/users/@me`, { headers: { Authorization: `${token.token_type} ${token.access_token}` } });
     if (!me.ok) throw new UpstreamError(me.status, 'discord users/@me');
