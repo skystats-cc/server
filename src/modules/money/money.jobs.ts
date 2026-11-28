@@ -1,3 +1,4 @@
+import { signupService } from '../discord/signup.js';
 import type PgBoss from 'pg-boss';
 import { logger } from '../../lib/logger.js';
 import { moneyService } from './money.service.js';
@@ -16,7 +17,9 @@ export async function registerWorkers(boss: PgBoss) {
 
   await boss.work(RETENTION, async () => {
     const deleted = await moneyService.enforceRetention();
-    logger.info({ deleted }, 'money retention enforced');
+    // Discord sign-ups that never paired Minecraft are kept 30 days at most
+    const signups = await signupService.removeExpired();
+    logger.info({ deleted, signups }, 'money retention enforced');
   });
   await boss.schedule(RETENTION, '37 3 * * *'); // daily
   // Admin: rebuild rollups for the last N days

@@ -7,7 +7,7 @@ export function normalizeUuid(uuid: string): string {
 export const UUID_RE = /^[0-9a-f]{32}$/;
 
 /** Opaque bearer token, e.g. ssm_x8F... (stored only as a SHA-256 hash) */
-export function newToken(prefix: 'ssm' | 'ssw'): string {
+export function newToken(prefix: 'ssm' | 'ssw' | 'ssp'): string {
   return `${prefix}_${randomBytes(32).toString('base64url')}`;
 }
 

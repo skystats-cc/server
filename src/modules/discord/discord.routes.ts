@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { requireAuth, requireBot, setSessionCookie } from '../../http/auth.js';
 import { cookieSecure } from '../../lib/config.js';
+import { signupService } from './signup.js';
 import { discordService } from './discord.service.js';
 
 const STATE_COOKIE = 'ss_oauth';
@@ -25,8 +26,28 @@ export const discordRoutes: FastifyPluginAsync = async (app) => {
     const q = callbackQuery.parse(req.query);
     const result = await discordService.callback(q, req.cookies[STATE_COOKIE], req.headers['user-agent']);
     reply.clearCookie(STATE_COOKIE, { path: '/v1/auth/discord' });
-    if (result.session) setSessionCookie(reply, result.session.token);
+    if (result.session) {
+      setSessionCookie(reply, result.session.token);
+      signupService.clearCookie(reply);
+    }
+    if ('pendingToken' in result && result.pendingToken) signupService.setCookie(reply, result.pendingToken);
     return reply.redirect(result.redirect);
+  });
+
+  // Signed up with Discord but Minecraft isn't paired yet
+  app.get('/v1/auth/pending', async (req, reply) => {
+    reply.header('cache-control', 'no-store');
+    const p = await signupService.fromRequest(req);
+    if (!p) return reply.code(401).send({ error: 'unauthorized', message: 'No Discord sign-up in progress' });
+    return { discordId: p.discordId, discordUsername: p.discordUsername, createdAt: p.createdAt, expiresAt: p.expiresAt };
+  });
+
+  // Sign out of the sign-up: deletes it (it only holds the Discord id and name)
+  app.delete('/v1/auth/pending', async (req, reply) => {
+    const p = await signupService.fromRequest(req);
+    if (p) await signupService.remove(p.id);
+    signupService.clearCookie(reply);
+    return reply.code(204).send();
   });
 
   app.get('/v1/me/discord', { preHandler: requireAuth(['web', 'bot']) }, async (req) => discordService.status(req.auth!.accountId));

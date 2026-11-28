@@ -1,4 +1,5 @@
 import { logger } from '../../lib/logger.js';
+import { signupService } from './signup.js';
 import { randomBytes } from 'node:crypto';
 import { discordAuthorizeUrl, discordUserFromCode, type DiscordUser } from '../../ingest/discord.js';
 import { config } from '../../lib/config.js';
@@ -51,11 +52,12 @@ export const discordService = {
         if (err instanceof ForbiddenError) return { redirect: '/settings?discord=alt_needs_plan' };
         throw err;
       }
-      return { redirect: '/settings?discord=linked' };
+      return { redirect: '/paired?via=discord' };
     }
 
     const [primary] = await discordRepo.accountsFor(user.id);
-    if (!primary) return { redirect: '/link?discord=not_linked' };
+    // New to SkyStats: sign them up with Discord now; they pair Minecraft on the next page
+    if (!primary) return { redirect: '/link?discord=signed_up', pendingToken: await signupService.start({ id: user.id, username: user.username }) };
     await discordRepo.touchLogin(primary.accountId);
     const session = await accountsService.issueSession(primary.accountId, 'web', userAgent);
     await audit.log('user', 'auth.discord_login', primary.accountId);
@@ -75,6 +77,8 @@ export const discordService = {
       }
     }
     await discordRepo.link(accountId, user.id, user.username);
+    // Linked by any route (website, bot /link, pairing): a waiting Discord sign-up is done
+    await signupService.removeForDiscord(user.id);
     await audit.log('user', 'discord.linked', accountId, { via });
   },
 

@@ -53,7 +53,10 @@ export const pairingService = {
     const accountId = await pairingRepo.consume(id);
     if (!accountId) return { status: 'expired' as const }; // raced with another poll
     const session = await accountsService.issueSession(accountId, 'web', userAgent);
-    return { status: 'linked' as const, account: await accountsService.get(accountId), session };
+    // Started with Discord (bot /link or a Discord sign-up): did linking Discord work too?
+    const identity = p.discordId ? await discordRepo.forAccount(accountId) : null;
+    const discordLinked = p.discordId ? identity?.discordId === p.discordId : null;
+    return { status: 'linked' as const, account: await accountsService.get(accountId), session, discordId: p.discordId ?? null, discordLinked };
   },
 
   /** Mod: the player typed /skystats link CODE and confirmed */

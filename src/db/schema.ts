@@ -758,3 +758,14 @@ export const guildSettings = pgTable('guild_settings', {
   updatedBy: text('updated_by'),
   updatedAt: ts('updated_at').notNull().defaultNow(),
 });
+
+// Signed up with Discord, Minecraft not paired yet. Holds only the Discord id and name; deleted when
+// the player pairs Minecraft, signs out, or after 30 days. The cookie token is stored as a hash.
+export const discordSignups = pgTable('discord_signups', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  discordId: text('discord_id').notNull().unique(),
+  discordUsername: text('discord_username'),
+  tokenHash: text('token_hash').notNull().unique(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  expiresAt: ts('expires_at').notNull(),
+});

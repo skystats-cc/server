@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { requireAuth, requireBot, setSessionCookie } from '../../http/auth.js';
+import { PENDING_COOKIE, signupService } from '../discord/signup.js';
 import { pairingService } from './pairing.service.js';
 
 const idParams = z.object({ pairingId: z.string().uuid() });
@@ -8,9 +9,12 @@ const pollBody = z.object({ secret: z.string().min(20).max(128) });
 const claimBody = z.object({ code: z.string().max(16) });
 
 export const pairingRoutes: FastifyPluginAsync = async (app) => {
-  app.post('/v1/pairing', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (_req, reply) =>
-    reply.code(201).send(await pairingService.create()),
-  );
+  // Signed up with Discord already? Then claiming this code also links that Discord user.
+  app.post('/v1/pairing', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const pending = await signupService.fromRequest(req);
+    const p = await pairingService.create(pending ? { id: pending.discordId, username: pending.discordUsername } : undefined);
+    return reply.code(201).send(p);
+  });
 
   // Polled every ~2s by the link page, so it gets a generous limit of its own
   app.post(
@@ -22,7 +26,10 @@ export const pairingRoutes: FastifyPluginAsync = async (app) => {
       const result = await pairingService.poll(pairingId, secret, req.headers['user-agent']);
       if (result.status === 'linked') {
         setSessionCookie(reply, result.session.token);
-        return { status: result.status, account: result.account };
+        // The Discord sign-up is now a real account (or was linked to one), so it's no longer needed
+        // (claiming the code already deleted the sign-up row; this drops the cookie too)
+        if (req.cookies?.[PENDING_COOKIE]) signupService.clearCookie(reply);
+        return { status: result.status, account: result.account, discordLinked: result.discordLinked };
       }
       return result;
     },
