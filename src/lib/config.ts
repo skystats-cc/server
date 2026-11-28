@@ -71,6 +71,11 @@ const schema = z.object({
   // Check the source's licence before turning this on.
   RECIPES_SOURCE_URL: z.string().default(''),
 
+  // Staff panel: members of STAFF_GUILD_ID with STAFF_ROLE_ID (checked with the bot's token)
+  DISCORD_BOT_TOKEN: z.string().default(''),
+  STAFF_GUILD_ID: z.string().default(''),
+  STAFF_ROLE_ID: z.string().default(''),
+
   // Ops
   SENTRY_DSN: z.string().default(''), // Sentry or GlitchTip
   METRICS_TOKEN: z.string().default(''), // bearer token Prometheus sends to /metrics
