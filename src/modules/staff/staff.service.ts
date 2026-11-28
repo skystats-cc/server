@@ -9,6 +9,7 @@ import type { Tier } from '../entitlements/tiers.js';
 import { platformRepo } from '../platform/platform.repo.js';
 import { platformService } from '../platform/platform.service.js';
 import { isMaskedColumn } from './mask.js';
+import { hostSnapshot } from './hostStats.js';
 
 type Row = Record<string, unknown>;
 
@@ -47,6 +48,31 @@ export const staffService = {
       select tier, status, count(*)::int as n from entitlements where status <> 'none' group by 1, 2 order by 1, 2`)) as unknown as Row[];
     const jobs = await platformService.jobHealth();
     return { counts: c ?? {}, plans: tiers, lateJobs: jobs.filter((j) => j.late).map((j) => j.name), dataQuality: await platformRepo.dataQuality() };
+  },
+
+  // ---- server dashboard: laptop, API process, database and queues
+  async server() {
+    const [dbRow] = (await db.execute(sql`
+      select pg_database_size(current_database())::bigint as "sizeBytes",
+             (select count(*) from pg_stat_activity where datname = current_database())::int as connections,
+             (select setting::int from pg_settings where name = 'max_connections') as "maxConnections",
+             (select extract(epoch from now() - pg_postmaster_start_time()))::int as "uptimeSeconds"`)) as unknown as Row[];
+    const biggest = (await db.execute(sql`
+      select relname as "table", pg_total_relation_size(c.oid)::bigint as bytes
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind = 'r' order by 2 desc limit 8`)) as unknown as Row[];
+    let queues: Row[] = [];
+    try {
+      queues = (await db.execute(sql`
+        select name,
+               count(*) filter (where state in ('created', 'retry'))::int as waiting,
+               count(*) filter (where state = 'active')::int as active,
+               count(*) filter (where state = 'failed' and completed_on > now() - interval '1 hour')::int as "failedLastHour"
+        from pgboss.job group by name order by waiting desc, name limit 30`)) as unknown as Row[];
+    } catch {
+      /* queue tables not created yet */
+    }
+    return { host: hostSnapshot(), database: { ...(dbRow ?? {}), biggest }, queues };
   },
 
   // ---- users
