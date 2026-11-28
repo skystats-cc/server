@@ -769,3 +769,14 @@ export const discordSignups = pgTable('discord_signups', {
   createdAt: ts('created_at').notNull().defaultNow(),
   expiresAt: ts('expires_at').notNull(),
 });
+
+// Site-wide notices written by staff (shown as a banner until they end)
+export const announcements = pgTable('announcements', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  message: text('message').notNull(),
+  level: text('level').notNull().default('info'), // info | warning | critical
+  startsAt: ts('starts_at').notNull().defaultNow(),
+  endsAt: ts('ends_at'),
+  createdBy: uuid('created_by').references(() => accounts.id, { onDelete: 'set null' }),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});

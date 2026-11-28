@@ -2,7 +2,7 @@ import { and, eq, gt, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { auditLog } from '../../db/schema.js';
 
-export type AuditActor = 'user' | 'admin' | 'system' | 'stripe';
+export type AuditActor = 'user' | 'admin' | 'staff' | 'system' | 'stripe';
 
 /** Append-only. Never put secrets, tokens or payment details in `details`. */
 export const audit = {

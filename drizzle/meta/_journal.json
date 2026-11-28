@@ -71,6 +71,13 @@
       "when": 1795872831591,
       "tag": "0009_discord_signups",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795878399538,
+      "tag": "0010_announcements",
+      "breakpoints": true
     }
   ]
 }
