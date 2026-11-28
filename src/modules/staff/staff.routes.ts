@@ -5,12 +5,16 @@ import { audit } from '../audit/audit.repo.js';
 import { platformRepo } from '../platform/platform.repo.js';
 import { platformService } from '../platform/platform.service.js';
 import { isStaff, requireStaff } from './staff.access.js';
+import { startHostSampler } from './hostStats.js';
 import { staffService } from './staff.service.js';
 
 const accountParams = z.object({ accountId: z.string().uuid() });
 const strict = { rateLimit: { max: 60, timeWindow: '1 minute' } };
 
 export const staffRoutes: FastifyPluginAsync = async (app) => {
+  // Keeps an hour of CPU/memory/load readings for the staff Server tab
+  startHostSampler();
+
   // Public: banners for everyone
   app.get('/v1/announcements', async (_req, reply) => {
     reply.header('cache-control', 'public, max-age=60');
@@ -90,5 +94,6 @@ export const staffRoutes: FastifyPluginAsync = async (app) => {
       return { flags: await platformRepo.flags() };
     });
     staff.get('/v1/staff/jobs', async () => ({ jobs: await platformService.jobHealth() }));
+    staff.get('/v1/staff/server', async () => staffService.server());
   });
 };
