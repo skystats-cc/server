@@ -50,6 +50,27 @@ export const staffService = {
     return { counts: c ?? {}, plans: tiers, lateJobs: jobs.filter((j) => j.late).map((j) => j.name), dataQuality: await platformRepo.dataQuality() };
   },
 
+  // ---- trends for the admin graphs: last 30 days, one row per day (zeros filled in)
+  async trends() {
+    const days = (await db.execute(sql`
+      with d as (select generate_series(current_date - 29, current_date, interval '1 day')::date as day)
+      select to_char(d.day, 'YYYY-MM-DD') as day,
+             (select count(*) from accounts a where a.created_at::date = d.day)::int as signups,
+             (select count(distinct s.account_id) from play_sessions s where s.started_at::date = d.day)::int as "activePlayers",
+             (select count(*) from play_sessions s where s.started_at::date = d.day)::int as sessions,
+             (select count(*) from audit_log l where l.actor = 'staff' and l.at::date = d.day)::int as "staffActions"
+      from d order by d.day`)) as unknown as Row[];
+    const modVersions = (await db.execute(sql`
+      select coalesce(mod_version, 'none yet') as version, count(*)::int as players
+      from accounts group by 1 order by 2 desc, 1 limit 8`)) as unknown as Row[];
+    const [feat] = (await db.execute(sql`
+      select (select count(*) from accounts where tracking_enabled)::int as "trackingOn",
+             (select count(*) from accounts)::int as total,
+             (select count(*) from discord_identities)::int as "discordLinked",
+             (select count(*) from accounts where mod_last_seen_at is not null)::int as "everUsedMod"`)) as unknown as Row[];
+    return { days, modVersions, funnel: feat ?? {} };
+  },
+
   // ---- server dashboard: laptop, API process, database and queues
   async server() {
     const [dbRow] = (await db.execute(sql`
