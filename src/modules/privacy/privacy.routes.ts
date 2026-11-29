@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { clearSessionCookie, requireAuth } from '../../http/auth.js';
+import { DATA_SCOPES } from './privacy.repo.js';
 import { privacyService } from './privacy.service.js';
 
 const patchBody = z
@@ -18,6 +19,7 @@ const patchBody = z
   .strict();
 
 const deleteBody = z.object({ confirm: z.literal('DELETE') }).strict();
+const deleteDataBody = z.object({ scopes: z.array(z.enum(DATA_SCOPES)).min(1).max(DATA_SCOPES.length), confirm: z.literal('DELETE') }).strict();
 
 export const privacyRoutes: FastifyPluginAsync = async (app) => {
   app.get('/v1/me/privacy', { preHandler: requireAuth(['web', 'bot']) }, async (req) => privacyService.get(req.auth!.accountId));
@@ -37,6 +39,12 @@ export const privacyRoutes: FastifyPluginAsync = async (app) => {
         .send(data);
     },
   );
+
+  // Delete some kinds of data and keep the account. Web session only, with the confirmation word.
+  app.post('/v1/me/data/delete', { preHandler: requireAuth('web'), config: { rateLimit: { max: 10, timeWindow: '1 hour' } } }, async (req) => {
+    const { scopes } = deleteDataBody.parse(req.body ?? {});
+    return privacyService.deleteData(req.auth!.accountId, [...new Set(scopes)]);
+  });
 
   // Right to erasure. Web session only, with an explicit confirmation word.
   app.post('/v1/me/delete', { preHandler: requireAuth('web') }, async (req, reply) => {

@@ -27,6 +27,10 @@ import {
   skyblockProfiles,
 } from '../../db/schema.js';
 
+/** Kinds of data a player can delete without deleting the account */
+export const DATA_SCOPES = ['money', 'activity', 'notifications'] as const;
+export type DataScope = (typeof DATA_SCOPES)[number];
+
 export const PRIVACY_FIELDS = ['trackingEnabled', 'profilePublic', 'showOnLeaderboards', 'allowActivityPings', 'hideBank', 'discordPublic', 'showTierRole', 'activityInsights'] as const;
 export type PrivacySettings = Record<(typeof PRIVACY_FIELDS)[number], boolean>;
 
@@ -94,6 +98,33 @@ export const privacyRepo = {
       discord: (await db.select().from(discordIdentities).where(eq(discordIdentities.accountId, accountId)))[0] ?? null,
       auditLog: await db.select().from(auditLog).where(eq(auditLog.accountId, accountId)),
     };
+  },
+
+  /**
+   * Deletes chosen kinds of data but keeps the account (UK GDPR Article 17 for part of the data).
+   * Returns how many rows went, per scope.
+   */
+  async eraseData(accountId: string, scopes: readonly DataScope[]) {
+    return db.transaction(async (tx) => {
+      const [account] = await tx.select({ uuid: accounts.playerUuid }).from(accounts).where(eq(accounts.id, accountId)).limit(1);
+      if (!account) return null;
+      const counts: Partial<Record<DataScope, number>> = {};
+      if (scopes.includes('money')) {
+        const a = await tx.delete(memberSnapshots).where(eq(memberSnapshots.playerUuid, account.uuid)).returning({ x: memberSnapshots.playerUuid });
+        const b = await tx.delete(memberDaily).where(eq(memberDaily.playerUuid, account.uuid)).returning({ x: memberDaily.playerUuid });
+        counts.money = a.length + b.length;
+      }
+      if (scopes.includes('activity')) {
+        const a = await tx.delete(playSessions).where(eq(playSessions.accountId, accountId)).returning({ x: playSessions.accountId });
+        const b = await tx.delete(modEvents).where(eq(modEvents.accountId, accountId)).returning({ x: modEvents.accountId });
+        counts.activity = a.length + b.length;
+      }
+      if (scopes.includes('notifications')) {
+        const a = await tx.delete(notifications).where(eq(notifications.accountId, accountId)).returning({ x: notifications.accountId });
+        counts.notifications = a.length;
+      }
+      return counts;
+    });
   },
 
   /**
