@@ -83,6 +83,16 @@ export const platformRepo = {
       .limit(1);
     return r ?? null;
   },
+  /** Gift recipient: the SkyStats account with this Minecraft name, or null */
+  async accountIdByUsername(name: string) {
+    const [r] = await db
+      .select({ id: accounts.id })
+      .from(accounts)
+      .innerJoin(players, eq(players.uuid, accounts.playerUuid))
+      .where(and(sql`lower(${players.username}) = lower(${name})`, isNull(accounts.bannedAt)))
+      .limit(1);
+    return r?.id ?? null;
+  },
   async ban(accountId: string, banned: boolean) {
     await db.update(accounts).set({ bannedAt: banned ? new Date() : null }).where(eq(accounts.id, accountId));
     if (banned) await db.delete(sessions).where(eq(sessions.accountId, accountId));

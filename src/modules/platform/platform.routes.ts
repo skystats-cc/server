@@ -85,8 +85,10 @@ export const platformRoutes: FastifyPluginAsync = async (app) => {
 
   // ---- gifts
   app.post('/v1/billing/gift', { preHandler: web, config: { rateLimit: { max: 10, timeWindow: '1 hour' } } }, async (req) => {
-    const { tier } = z.object({ tier: z.enum(['pro', 'max']) }).parse(req.body ?? {});
-    return platformService.giftCheckout(req.auth!.accountId, tier, (m, p, b) => stripeRequest<{ url: string }>(m as 'POST', p, b));
+    const { tier, months, to } = z
+      .object({ tier: z.enum(['pro', 'max']), months: z.union([z.literal(1), z.literal(3), z.literal(12)]).default(1), to: z.string().regex(/^[A-Za-z0-9_]{1,16}$/).optional() })
+      .parse(req.body ?? {});
+    return platformService.giftCheckout(req.auth!.accountId, tier, (m, p, b) => stripeRequest<{ url: string }>(m as 'POST', p, b), months, to);
   });
   app.post('/v1/billing/redeem', { preHandler: web, config: { rateLimit: { max: 10, timeWindow: '1 hour' } } }, async (req) => {
     const { code } = z.object({ code: z.string().trim().min(16).max(24) }).parse(req.body ?? {});

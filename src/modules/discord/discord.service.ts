@@ -102,6 +102,15 @@ export const discordService = {
     await audit.log('user', 'discord.unlinked', accountId);
   },
 
+  async unlinkAll(accountId: string) {
+    const d = await discordRepo.forAccount(accountId);
+    if (!d) throw new ConflictError('not_linked', 'Discord is not linked');
+    for (const a of await discordRepo.accountsFor(d.discordId)) {
+      await discordRepo.unlink(a.accountId);
+      await audit.log('user', 'discord.unlinked', a.accountId, { all: true });
+    }
+  },
+
   /** Minecraft accounts that share this account's Discord user */
   async siblings(accountId: string) {
     const d = await discordRepo.forAccount(accountId);

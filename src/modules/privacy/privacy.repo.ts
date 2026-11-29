@@ -25,6 +25,9 @@ import {
   profileMembers,
   sessions,
   skyblockProfiles,
+  groupMembers,
+  groups,
+  guildUnlocks,
 } from '../../db/schema.js';
 
 /** Kinds of data a player can delete without deleting the account */
@@ -95,6 +98,9 @@ export const privacyRepo = {
       methodVotes: await db.select().from(methodVotes).where(eq(methodVotes.accountId, accountId)),
       goals: await db.select().from(moneyGoals).where(eq(moneyGoals.accountId, accountId)),
       notifications: await db.select().from(notifications).where(eq(notifications.accountId, accountId)),
+      groupsOwned: await db.select().from(groups).where(eq(groups.ownerAccountId, accountId)),
+      groupMemberships: await db.select().from(groupMembers).where(eq(groupMembers.accountId, accountId)),
+      guildUnlocksBought: await db.select().from(guildUnlocks).where(eq(guildUnlocks.purchaserAccountId, accountId)),
       discord: (await db.select().from(discordIdentities).where(eq(discordIdentities.accountId, accountId)))[0] ?? null,
       auditLog: await db.select().from(auditLog).where(eq(auditLog.accountId, accountId)),
     };

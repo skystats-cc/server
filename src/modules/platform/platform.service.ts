@@ -10,7 +10,7 @@ import { logger } from '../../lib/logger.js';
 import { audit } from '../audit/audit.repo.js';
 import { entitlementsRepo } from '../entitlements/entitlements.repo.js';
 import { entitlementsService } from '../entitlements/entitlements.service.js';
-import { effectiveTier, type Tier } from '../entitlements/tiers.js';
+import { effectiveTier, GIFT_MONTHS, giftPriceGbp, type GiftMonths, type Tier } from '../entitlements/tiers.js';
 import { flagOn } from './flags.js';
 import { platformRepo } from './platform.repo.js';
 import { newGiftCode, signPayload } from './helpers.js';
@@ -124,42 +124,68 @@ export const platformService = {
   },
 
   // ------------------------------------------------------------ gifts
-  /** Checkout for a one-off gift (one month of Pro or Max). Buyer gets a code to pass on. */
-  async giftCheckout(accountId: string, tier: 'pro' | 'max', stripe: (m: string, p: string, b: Record<string, string>) => Promise<{ url: string }>) {
-    const price = tier === 'max' ? config.STRIPE_GIFT_PRICE_MAX : config.STRIPE_GIFT_PRICE_PRO;
-    if (!price) throw new ConflictError('price_not_configured', `Gifts of ${tier} are not available yet`);
+  /**
+   * Checkout for a one-off gift: 1, 3 or 12 months of Pro or Max, never renewing. The buyer always gets
+   * the code. With `to`, it is also sent to that player if they are on SkyStats (we never say whether they are).
+   */
+  async giftCheckout(
+    accountId: string,
+    tier: 'pro' | 'max',
+    stripe: (m: string, p: string, b: Record<string, string>) => Promise<{ url: string }>,
+    months: GiftMonths = 1,
+    to?: string,
+  ) {
+    const fixed = months === 1 ? (tier === 'max' ? config.STRIPE_GIFT_PRICE_MAX : config.STRIPE_GIFT_PRICE_PRO) : '';
+    const plan = tier === 'max' ? 'Max' : 'Pro';
+    const length = months === 12 ? '1 year' : months === 1 ? '1 month' : `${months} months`;
+    const recipient = to ? await platformRepo.accountIdByUsername(to) : null;
     const s = await stripe('POST', '/checkout/sessions', {
       mode: 'payment',
-      'line_items[0][price]': price,
+      ...(fixed
+        ? { 'line_items[0][price]': fixed }
+        : {
+            'line_items[0][price_data][currency]': 'gbp',
+            'line_items[0][price_data][unit_amount]': String(Math.round(giftPriceGbp(tier, months) * 100)),
+            'line_items[0][price_data][tax_behavior]': 'inclusive',
+            'line_items[0][price_data][product_data][name]': `SkyStats ${plan} gift, ${length}`,
+          }),
       'line_items[0][quantity]': '1',
       client_reference_id: accountId,
       'metadata[kind]': 'gift',
       'metadata[tier]': tier,
-      success_url: `${config.PUBLIC_WEB_URL}/billing?gift=success&session={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${config.PUBLIC_WEB_URL}/pricing`,
+      'metadata[months]': String(months),
+      // Account id, not the name: resolved now so a later rename can't redirect the gift
+      ...(recipient ? { 'metadata[to]': recipient } : {}),
+      success_url: `${config.PUBLIC_WEB_URL}/upgrade?gift=success#gift`,
+      cancel_url: `${config.PUBLIC_WEB_URL}/upgrade#gift`,
       'consent_collection[terms_of_service]': 'required',
       'custom_text[terms_of_service_acceptance][message]':
-        'A gift is one month of the plan for whoever redeems the code. Unredeemed codes can be refunded within 14 days of buying. Prices include VAT.',
+        `A gift is ${length} of the plan for whoever redeems the code. It never renews. Unredeemed codes can be refunded within 14 days of buying. Prices include VAT.`,
       'automatic_tax[enabled]': 'true',
       allow_promotion_codes: 'true',
     });
     return { url: s.url };
   },
   /** From the Stripe webhook: create the code (idempotent per checkout session). Returns the code once. */
-  async issueGift(sessionId: string, purchaserAccountId: string | null, tier: string) {
+  async issueGift(sessionId: string, purchaserAccountId: string | null, tier: string, months = 1, toAccountId: string | null = null) {
     if (tier !== 'pro' && tier !== 'max') return null;
+    const m = (GIFT_MONTHS as readonly number[]).includes(months) ? months : 1;
     const code = newGiftCode();
     const rows = await db
       .insert(giftCodes)
-      .values({ codeHash: sha256(normGift(code)), tier, purchaserAccountId, stripeSessionId: sessionId, expiresAt: new Date(Date.now() + 730 * DAY) })
+      .values({ codeHash: sha256(normGift(code)), tier, months: m, purchaserAccountId, stripeSessionId: sessionId, expiresAt: new Date(Date.now() + 730 * DAY) })
       .onConflictDoNothing()
       .returning({ id: giftCodes.id });
     if (rows.length === 0) return null;
-    await audit.log('stripe', 'gift.issued', purchaserAccountId, { giftId: rows[0]!.id, tier });
+    await audit.log('stripe', 'gift.issued', purchaserAccountId, { giftId: rows[0]!.id, tier, months: m, sentTo: Boolean(toAccountId) });
+    const { alertsService } = await import('../alerts/alerts.service.js');
+    const what = `${m === 12 ? '1 year' : m === 1 ? 'one month' : `${m} months`} of ${tier === 'max' ? 'Max' : 'Pro'}`;
     if (purchaserAccountId) {
-      const { alertsService } = await import('../alerts/alerts.service.js');
       // The code reaches the buyer in their inbox on the site (and by DM if they opted in)
-      await alertsService.notify(purchaserAccountId, { kind: 'gift', title: 'Your SkyStats gift code', body: `Code: ${code} (one month of ${tier === 'max' ? 'Max' : 'Pro'}; redeem at ${config.PUBLIC_WEB_URL}/billing)`, dedupeKey: `gift:${sessionId}` });
+      await alertsService.notify(purchaserAccountId, { kind: 'gift', title: 'Your SkyStats gift code', body: `Code: ${code} (${what}; redeem at ${config.PUBLIC_WEB_URL}/upgrade#redeem)`, dedupeKey: `gift:${sessionId}` });
+    }
+    if (toAccountId && toAccountId !== purchaserAccountId) {
+      await alertsService.notify(toAccountId, { kind: 'gift', title: 'Someone sent you a SkyStats gift', body: `Code: ${code} (${what}; redeem at ${config.PUBLIC_WEB_URL}/upgrade#redeem)`, dedupeKey: `gift-to:${sessionId}` });
     }
     return code;
   },
@@ -176,7 +202,7 @@ export const platformService = {
     if (!g) throw new NotFoundError('gift code');
     // Stack on any remaining gift/comp time of the same tier
     const base = current && (current.status === 'gift' || current.status === 'comp') && current.tier === g.tier && current.currentPeriodEnd && current.currentPeriodEnd > new Date() ? current.currentPeriodEnd : new Date();
-    const end = new Date(base.getTime() + g.months * 30 * DAY);
+    const end = new Date(base.getTime() + (g.months === 12 ? 365 : g.months * 30) * DAY);
     await entitlementsRepo.upsert(accountId, { tier: g.tier, status: 'gift', currentPeriodEnd: end, cancelAtPeriodEnd: true, graceUntil: null });
     await audit.log('user', 'gift.redeemed', accountId, { tier: g.tier });
     return entitlementsService.describe(accountId);

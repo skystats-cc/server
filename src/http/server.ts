@@ -12,6 +12,8 @@ import { captureError } from '../lib/sentry.js';
 import { devRoutes } from '../modules/dev/dev.routes.js';
 import { staffRoutes } from '../modules/staff/staff.routes.js';
 import { guildRoutes } from '../modules/platform/guilds.routes.js';
+import { groupsRoutes } from '../modules/groups/groups.routes.js';
+import { guildDashboardRoutes } from '../modules/guild/guild.routes.js';
 import { platformRoutes } from '../modules/platform/platform.routes.js';
 import { accountsRoutes } from '../modules/accounts/accounts.routes.js';
 import { authRoutes } from '../modules/auth/auth.routes.js';
@@ -134,6 +136,8 @@ export async function buildServer() {
   await app.register(socialRoutes);
   await app.register(platformRoutes);
   await app.register(guildRoutes);
+  await app.register(groupsRoutes);
+  await app.register(guildDashboardRoutes);
   await app.register(staffRoutes);
   await app.register(devRoutes);
   // Register new module routes here.

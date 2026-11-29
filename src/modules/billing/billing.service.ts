@@ -99,7 +99,14 @@ export const billingService = {
         const accountId = o.client_reference_id as string | undefined;
         const meta = (o.metadata ?? {}) as Record<string, string>;
         if (meta.kind === 'gift') {
-          if (o.payment_status === 'paid') await platformService.issueGift(o.id as string, accountId ?? null, meta.tier ?? '');
+          if (o.payment_status === 'paid') await platformService.issueGift(o.id as string, accountId ?? null, meta.tier ?? '', Number(meta.months ?? 1), meta.to || null);
+          break;
+        }
+        if (meta.kind === 'guild_unlock') {
+          if (o.payment_status === 'paid') {
+            const { guildService } = await import('../guild/guild.service.js');
+            await guildService.completeUnlock(o.id as string, accountId ?? null, meta.guildId ?? '', meta.guildName ?? null);
+          }
           break;
         }
         const customer = o.customer as string | undefined;
