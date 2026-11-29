@@ -1,8 +1,10 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { config } from '../../lib/config.js';
+import { config, devLoginEnabled } from '../../lib/config.js';
 import { AppError } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
+import { accountsRepo } from '../accounts/accounts.repo.js';
 import { discordRepo } from '../discord/discord.repo.js';
+import { DEV_UUID } from '../dev/dev.js';
 
 /**
  * Staff = the account's linked Discord user has STAFF_ROLE_ID in STAFF_GUILD_ID right now.
@@ -41,6 +43,7 @@ export async function hasStaffRole(discordId: string): Promise<boolean> {
 }
 
 export async function isStaff(accountId: string): Promise<boolean> {
+  if (devLoginEnabled() && (await accountsRepo.getAccount(accountId))?.uuid === DEV_UUID) return true;
   if (!staffConfigured()) return false;
   const d = await discordRepo.forAccount(accountId);
   return d ? hasStaffRole(d.discordId) : false;

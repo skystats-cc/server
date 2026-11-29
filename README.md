@@ -27,6 +27,10 @@ npm run dev:api        # terminal 1, http://localhost:3000/healthz
 npm run dev:worker     # terminal 2
 ```
 
+### Dev account
+
+Set `DEV_LOGIN=true` in `.env` and open `http://localhost:5173/v1/dev/login` (through the website's dev server) or `http://localhost:3000/v1/dev/login`. You're signed in as `DevPlayer` with Max for life and staff access, with no Stripe or Discord setup. It only answers requests from this machine, and the server won't start with it when `NODE_ENV=production`. The account has no SkyBlock data until the mod or a Hypixel key provides some.
+
 ## Layout
 
 ```
