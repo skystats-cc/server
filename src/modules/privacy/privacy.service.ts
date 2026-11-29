@@ -1,7 +1,7 @@
 import { NotFoundError } from '../../lib/errors.js';
 import { audit } from '../audit/audit.repo.js';
 import { billingService } from '../billing/billing.service.js';
-import { privacyRepo, type PrivacySettings } from './privacy.repo.js';
+import { privacyRepo, type DataScope, type PrivacySettings } from './privacy.repo.js';
 
 export const privacyService = {
   async get(accountId: string) {
@@ -29,6 +29,13 @@ export const privacyService = {
   },
 
   /** Cancel any paid subscription first, then erase. Irreversible. */
+  async deleteData(accountId: string, scopes: readonly DataScope[]) {
+    const counts = await privacyRepo.eraseData(accountId, scopes);
+    if (!counts) throw new NotFoundError('account');
+    await audit.log('user', 'data.erased', accountId, { scopes });
+    return { deleted: counts };
+  },
+
   async deleteAccount(accountId: string) {
     await billingService.cancelForErasure(accountId);
     const erased = await privacyRepo.erase(accountId);
