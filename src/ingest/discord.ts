@@ -12,6 +12,7 @@ const userSchema = z.object({
   id: z.string().regex(/^\d{17,20}$/),
   username: z.string(),
   global_name: z.string().nullable().optional(),
+  avatar: z.string().nullable().optional(),
 });
 export type DiscordUser = z.infer<typeof userSchema>;
 

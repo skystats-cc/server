@@ -278,6 +278,8 @@ export const discordIdentities = pgTable(
       .references(() => accounts.id, { onDelete: 'cascade' }),
     discordId: text('discord_id').notNull(),
     discordUsername: text('discord_username'),
+    discordName: text('discord_name'), // Discord display name (global_name)
+    discordAvatar: text('discord_avatar'), // avatar hash, refreshed at each Discord sign-in
     linkedAt: ts('linked_at').notNull().defaultNow(),
   },
   (t) => [index('discord_identities_discord_idx').on(t.discordId)],
@@ -732,6 +734,19 @@ export const jobRuns = pgTable('job_runs', {
   lastError: text('last_error'),
   expectedEveryMinutes: integer('expected_every_minutes'),
 });
+
+// Public API response time, probed by the worker through the public URL. Seven days are kept.
+export const apiProbes = pgTable(
+  'api_probes',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    at: ts('at').notNull().defaultNow(),
+    ms: integer('ms'), // null when no response came back
+    ok: boolean('ok').notNull(),
+    status: integer('status'),
+  },
+  (t) => [index('api_probes_at_idx').on(t.at)],
+);
 
 // Gift subscriptions: bought with a one-off payment, redeemed with a code. Only the hash is stored.
 export const giftCodes = pgTable('gift_codes', {

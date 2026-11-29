@@ -26,11 +26,20 @@ export const discordRepo = {
       .orderBy(desc(accounts.lastLoginAt));
   },
 
-  async link(accountId: string, discordId: string, discordUsername: string | null) {
+  async link(accountId: string, discordId: string, discordUsername: string | null, profile: { name?: string | null; avatar?: string | null } = {}) {
+    const extra = { discordName: profile.name ?? null, discordAvatar: profile.avatar ?? null };
     await db
       .insert(discordIdentities)
-      .values({ accountId, discordId, discordUsername })
-      .onConflictDoUpdate({ target: discordIdentities.accountId, set: { discordId, discordUsername, linkedAt: new Date() } });
+      .values({ accountId, discordId, discordUsername, ...extra })
+      .onConflictDoUpdate({ target: discordIdentities.accountId, set: { discordId, discordUsername, ...extra, linkedAt: new Date() } });
+  },
+
+  /** A Discord sign-in refreshes the name and avatar on every Minecraft account linked to that Discord user */
+  async refreshProfile(discordId: string, p: { username: string; name?: string | null; avatar?: string | null }) {
+    await db
+      .update(discordIdentities)
+      .set({ discordUsername: p.username, discordName: p.name ?? null, discordAvatar: p.avatar ?? null })
+      .where(eq(discordIdentities.discordId, discordId));
   },
 
   async unlink(accountId: string) {

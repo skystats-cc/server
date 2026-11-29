@@ -86,6 +86,9 @@ const schema = z.object({
   BAZAAR_POLL_SECONDS: z.coerce.number().int().min(10).default(30),
   BAZAAR_SNAPSHOT_CRON: z.string().default('0 */2 * * *'), // every 2 hours
   STATUS_POLL_SECONDS: z.coerce.number().int().min(30).default(60),
+  // The worker times a request to the public API this often; empty URL = PUBLIC_WEB_URL + /v1/api/status
+  API_PROBE_SECONDS: z.coerce.number().int().min(15).default(60),
+  API_PROBE_URL: z.string().default(''),
 
   // Local development only: /v1/dev/login signs in as a dev account with Max + staff. Never in production.
   DEV_LOGIN: z
