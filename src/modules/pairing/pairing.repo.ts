@@ -4,10 +4,10 @@ import { pairings } from '../../db/schema.js';
 
 export const pairingRepo = {
   /** Returns null if the code collided with an existing one (caller retries) */
-  async create(code: string, secretHash: string, expiresAt: Date, discord?: { id: string; username: string | null }) {
+  async create(code: string, secretHash: string, expiresAt: Date, discord?: { id: string; username: string | null; name?: string | null; avatar?: string | null }) {
     const rows = await db
       .insert(pairings)
-      .values({ code, secretHash, expiresAt, discordId: discord?.id, discordUsername: discord?.username })
+      .values({ code, secretHash, expiresAt, discordId: discord?.id, discordUsername: discord?.username, discordName: discord?.name, discordAvatar: discord?.avatar })
       .onConflictDoNothing({ target: pairings.code })
       .returning({ id: pairings.id });
     return rows[0]?.id ?? null;
@@ -29,7 +29,7 @@ export const pairingRepo = {
       .update(pairings)
       .set({ status: 'linked', accountId, linkedAt: new Date() })
       .where(and(eq(pairings.code, code), eq(pairings.status, 'pending'), gt(pairings.expiresAt, new Date())))
-      .returning({ id: pairings.id, discordId: pairings.discordId, discordUsername: pairings.discordUsername });
+      .returning({ id: pairings.id, discordId: pairings.discordId, discordUsername: pairings.discordUsername, discordName: pairings.discordName, discordAvatar: pairings.discordAvatar });
     return rows[0] ?? null;
   },
 

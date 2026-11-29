@@ -36,7 +36,10 @@ export const staffRoutes: FastifyPluginAsync = async (app) => {
 
     staff.get('/v1/staff/overview', { config: strict }, async () => staffService.overview());
 
-    staff.get('/v1/staff/trends', { config: strict }, async () => staffService.trends());
+    staff.get('/v1/staff/trends', { config: strict }, async (req) => {
+      const { range } = z.object({ range: z.coerce.number().int().default(30) }).parse(req.query);
+      return staffService.trends(range);
+    });
 
     staff.get('/v1/staff/users', { config: strict }, async (req) => {
       const { q } = z.object({ q: z.string().trim().min(2).max(40) }).parse(req.query);

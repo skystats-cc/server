@@ -144,6 +144,8 @@ export const pairings = pgTable('pairings', {
   // Set when the pairing was started from Discord (/link): claiming it also links this Discord user
   discordId: text('discord_id'),
   discordUsername: text('discord_username'),
+  discordName: text('discord_name'),
+  discordAvatar: text('discord_avatar'),
 });
 
 // ---------------------------------------------------------------------------
@@ -278,6 +280,8 @@ export const discordIdentities = pgTable(
       .references(() => accounts.id, { onDelete: 'cascade' }),
     discordId: text('discord_id').notNull(),
     discordUsername: text('discord_username'),
+    discordName: text('discord_name'), // Discord display name (global_name)
+    discordAvatar: text('discord_avatar'), // avatar hash, refreshed at each Discord sign-in
     linkedAt: ts('linked_at').notNull().defaultNow(),
   },
   (t) => [index('discord_identities_discord_idx').on(t.discordId)],
@@ -733,6 +737,19 @@ export const jobRuns = pgTable('job_runs', {
   expectedEveryMinutes: integer('expected_every_minutes'),
 });
 
+// Public API response time, probed by the worker through the public URL. Seven days are kept.
+export const apiProbes = pgTable(
+  'api_probes',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    at: ts('at').notNull().defaultNow(),
+    ms: integer('ms'), // null when no response came back
+    ok: boolean('ok').notNull(),
+    status: integer('status'),
+  },
+  (t) => [index('api_probes_at_idx').on(t.at)],
+);
+
 // Gift subscriptions: bought with a one-off payment, redeemed with a code. Only the hash is stored.
 export const giftCodes = pgTable('gift_codes', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -765,6 +782,8 @@ export const discordSignups = pgTable('discord_signups', {
   id: uuid('id').primaryKey().defaultRandom(),
   discordId: text('discord_id').notNull().unique(),
   discordUsername: text('discord_username'),
+  discordName: text('discord_name'),
+  discordAvatar: text('discord_avatar'),
   tokenHash: text('token_hash').notNull().unique(),
   createdAt: ts('created_at').notNull().defaultNow(),
   expiresAt: ts('expires_at').notNull(),
@@ -780,3 +799,22 @@ export const announcements = pgTable('announcements', {
   createdBy: uuid('created_by').references(() => accounts.id, { onDelete: 'set null' }),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
+
+// Mod jars uploaded by staff: one per (mod version, Minecraft version). Files live on disk (MOD_FILES_DIR).
+export const modBuilds = pgTable(
+  'mod_builds',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    version: text('version').notNull(),
+    minecraftVersion: text('minecraft_version').notNull(),
+    channel: text('channel').notNull().default('release'), // release | beta
+    filename: text('filename').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    sha256: text('sha256').notNull(),
+    notes: text('notes'),
+    downloads: integer('downloads').notNull().default(0),
+    uploadedBy: uuid('uploaded_by').references(() => accounts.id, { onDelete: 'set null' }),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('mod_builds_version_mc_idx').on(t.version, t.minecraftVersion)],
+);

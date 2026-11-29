@@ -12,7 +12,7 @@ export const pairingRoutes: FastifyPluginAsync = async (app) => {
   // Signed up with Discord already? Then claiming this code also links that Discord user.
   app.post('/v1/pairing', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
     const pending = await signupService.fromRequest(req);
-    const p = await pairingService.create(pending ? { id: pending.discordId, username: pending.discordUsername } : undefined);
+    const p = await pairingService.create(pending ? { id: pending.discordId, username: pending.discordUsername, name: pending.discordName, avatar: pending.discordAvatar } : undefined);
     return reply.code(201).send(p);
   });
 

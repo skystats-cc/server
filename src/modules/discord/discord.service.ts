@@ -9,6 +9,7 @@ import { accountsService } from '../accounts/accounts.service.js';
 import { audit } from '../audit/audit.repo.js';
 import { effectiveTier, TIER_ORDER, type Tier } from '../entitlements/tiers.js';
 import { discordRepo } from './discord.repo.js';
+import { discordAvatarUrl } from './avatar.js';
 
 const STATE_TTL_MS = 10 * 60_000;
 
@@ -57,7 +58,8 @@ export const discordService = {
 
     const [primary] = await discordRepo.accountsFor(user.id);
     // New to SkyStats: sign them up with Discord now; they pair Minecraft on the next page
-    if (!primary) return { redirect: '/link?discord=signed_up', pendingToken: await signupService.start({ id: user.id, username: user.username }) };
+    if (!primary) return { redirect: '/link?discord=signed_up', pendingToken: await signupService.start({ id: user.id, username: user.username, name: user.global_name, avatar: user.avatar }) };
+    await discordRepo.refreshProfile(user.id, { username: user.username, name: user.global_name, avatar: user.avatar });
     await discordRepo.touchLogin(primary.accountId);
     const session = await accountsService.issueSession(primary.accountId, 'web', userAgent);
     await audit.log('user', 'auth.discord_login', primary.accountId);
@@ -68,7 +70,7 @@ export const discordService = {
    * Link a Discord user to a Minecraft account. A second (alt) Minecraft account on the same
    * Discord user needs Pro or Max on one of them.
    */
-  async linkAccount(accountId: string, user: Pick<DiscordUser, 'id' | 'username'>, via: 'web' | 'bot') {
+  async linkAccount(accountId: string, user: Pick<DiscordUser, 'id' | 'username'> & Partial<Pick<DiscordUser, 'global_name' | 'avatar'>>, via: 'web' | 'bot') {
     const others = (await discordRepo.accountsFor(user.id)).filter((a) => a.accountId !== accountId);
     if (others.length > 0) {
       const ents = await discordRepo.entitlementsOf([accountId, ...others.map((o) => o.accountId)]);
@@ -76,7 +78,7 @@ export const discordService = {
         throw new ForbiddenError('upgrade_required', 'Linking more than one Minecraft account to a Discord user needs Pro or Max');
       }
     }
-    await discordRepo.link(accountId, user.id, user.username);
+    await discordRepo.link(accountId, user.id, user.username, { name: user.global_name, avatar: user.avatar });
     // Linked by any route (website, bot /link, pairing): a waiting Discord sign-up is done
     await signupService.removeForDiscord(user.id);
     await audit.log('user', 'discord.linked', accountId, { via });
@@ -84,7 +86,15 @@ export const discordService = {
 
   async status(accountId: string) {
     const d = await discordRepo.forAccount(accountId);
-    return { enabled: enabled(), linked: Boolean(d), discordUsername: d?.discordUsername ?? null, linkedAt: d?.linkedAt ?? null };
+    return {
+      enabled: enabled(),
+      linked: Boolean(d),
+      discordUsername: d?.discordUsername ?? null,
+      // What to show as "you": the Discord profile, never the Minecraft account (one Discord user can link several)
+      discordName: d ? (d.discordName ?? d.discordUsername) : null,
+      avatarUrl: d ? discordAvatarUrl(d.discordId, d.discordAvatar) : null,
+      linkedAt: d?.linkedAt ?? null,
+    };
   },
 
   async unlink(accountId: string) {
@@ -101,6 +111,16 @@ export const discordService = {
       username: a.username,
       current: a.accountId === accountId,
     }));
+  },
+
+  /** Remove one Minecraft account from your Discord user (not the one you are playing as) */
+  async removeSibling(accountId: string, targetUuid: string) {
+    const d = await discordRepo.forAccount(accountId);
+    const target = d ? (await discordRepo.accountsFor(d.discordId)).find((a) => a.uuid === targetUuid) : undefined;
+    if (!target) throw new AppError(404, 'not_found', 'That account is not linked to your Discord');
+    if (target.accountId === accountId) throw new ConflictError('current_account', 'Switch to another account first, or disconnect Discord');
+    await discordRepo.unlink(target.accountId);
+    await audit.log('user', 'discord.sibling_removed', accountId, { removed: targetUuid });
   },
 
   /** Web: switch the session to another of your Minecraft accounts (same Discord user) */
