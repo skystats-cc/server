@@ -10,7 +10,7 @@ import { alertsRepo, type PrefsRow } from './alerts.repo.js';
 import { goalEta, deliverAfter, localMinutes, manipulationSignal, priceCondition, robustZ, stepRule, type Op } from './rules.js';
 
 const DAY = 86_400_000;
-export const RULE_LIMITS: Record<Tier, number> = { free: 0, pro: 25, max: 200 };
+export const RULE_LIMITS: Record<Tier, number> = { free: 1, pro: 25, max: 200 };
 const KIND_FEATURE: Record<string, Feature> = { price: 'alerts.price', anomaly: 'alerts.anomaly', manipulation: 'alerts.manipulation' };
 
 const DEFAULT_PREFS: Omit<PrefsRow, 'accountId' | 'updatedAt'> = {

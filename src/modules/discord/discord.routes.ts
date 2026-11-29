@@ -52,8 +52,11 @@ export const discordRoutes: FastifyPluginAsync = async (app) => {
 
   app.get('/v1/me/discord', { preHandler: requireAuth(['web', 'bot']) }, async (req) => discordService.status(req.auth!.accountId));
 
+  // ?all=true disconnects Discord from every Minecraft account on it, not just this one
   app.delete('/v1/me/discord', { preHandler: requireAuth('web') }, async (req, reply) => {
-    await discordService.unlink(req.auth!.accountId);
+    const { all } = z.object({ all: z.enum(['true', 'false']).default('false') }).parse(req.query);
+    if (all === 'true') await discordService.unlinkAll(req.auth!.accountId);
+    else await discordService.unlink(req.auth!.accountId);
     return reply.code(204).send();
   });
 

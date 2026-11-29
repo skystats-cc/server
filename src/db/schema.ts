@@ -818,3 +818,52 @@ export const modBuilds = pgTable(
   },
   (t) => [uniqueIndex('mod_builds_version_mc_idx').on(t.version, t.minecraftVersion)],
 );
+
+// ---------------------------------------------------------------------------
+// Groups and Hypixel guilds
+// ---------------------------------------------------------------------------
+
+// Friend groups: private, invite-only leaderboards. Joining one is how a player agrees to show
+// their gains to its members (still only if they turned leaderboards on).
+export const groups = pgTable('groups', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  ownerAccountId: uuid('owner_account_id')
+    .notNull()
+    .references(() => accounts.id, { onDelete: 'cascade' }),
+  inviteCode: text('invite_code').notNull().unique(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const groupMembers = pgTable(
+  'group_members',
+  {
+    groupId: uuid('group_id')
+      .notNull()
+      .references(() => groups.id, { onDelete: 'cascade' }),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    joinedAt: ts('joined_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.groupId, t.accountId] }), index('group_members_account_idx').on(t.accountId)],
+);
+
+// Hypixel guilds looked up on demand (when a member opens /guild), cached for an hour.
+// Membership and ranks only: no stats are pulled from Hypixel for anyone.
+export const hypixelGuilds = pgTable('hypixel_guilds', {
+  id: text('id').primaryKey(), // Hypixel guild _id
+  name: text('name').notNull(),
+  tag: text('tag'),
+  members: jsonb('members').$type<{ uuid: string; rank: string }[]>().notNull(),
+  fetchedAt: ts('fetched_at').notNull(),
+});
+
+// A guild dashboard bought outright (one payment, tied to the Hypixel guild id, never expires)
+export const guildUnlocks = pgTable('guild_unlocks', {
+  guildId: text('guild_id').primaryKey(),
+  guildName: text('guild_name'),
+  purchaserAccountId: uuid('purchaser_account_id').references(() => accounts.id, { onDelete: 'set null' }),
+  stripeSessionId: text('stripe_session_id').unique(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});

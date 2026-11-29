@@ -90,3 +90,17 @@ export const skyblockProfilesResponseSchema = z.object({
 });
 
 export type SkyblockProfilesResponse = z.infer<typeof skyblockProfilesResponseSchema>;
+
+// GET /v2/guild?player=<uuid> (key required). `guild` is null when the player isn't in one.
+export const guildResponseSchema = z.object({
+  success: z.boolean(),
+  guild: z
+    .object({
+      _id: z.string(),
+      name: z.string(),
+      tag: z.string().nullish(),
+      members: z.array(z.object({ uuid: z.string(), rank: z.string().default('Member') }).passthrough()).default([]),
+    })
+    .passthrough()
+    .nullable(),
+});

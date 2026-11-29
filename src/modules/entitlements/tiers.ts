@@ -3,18 +3,27 @@
 export const TIER_ORDER = ['free', 'pro', 'max'] as const;
 export type Tier = (typeof TIER_ORDER)[number];
 
-export const TIERS: Record<Tier, { retentionDays: number | null; priceGbpMonthly: number }> = {
-  free: { retentionDays: 7, priceGbpMonthly: 0 },
-  pro: { retentionDays: 90, priceGbpMonthly: 4.99 },
-  max: { retentionDays: null, priceGbpMonthly: 12.99 }, // null = unlimited
+// Approved pricing, 29 Nov 2026. Stripe charges what the configured price IDs say, so keep those in step.
+export const TIERS: Record<Tier, { retentionDays: number | null; priceGbpMonthly: number; priceGbpYearly: number }> = {
+  free: { retentionDays: 30, priceGbpMonthly: 0, priceGbpYearly: 0 },
+  pro: { retentionDays: 365, priceGbpMonthly: 2.99, priceGbpYearly: 24.99 },
+  max: { retentionDays: null, priceGbpMonthly: 5.99, priceGbpYearly: 49.99 }, // null = unlimited
 };
 
+/** One-off prices in GBP: a guild unlocked for good, and gifts (a fixed term that never renews). */
+export const ONE_OFF_GBP = { guildLifetime: 24.99 } as const;
+export const GIFT_MONTHS = [1, 3, 12] as const;
+export type GiftMonths = (typeof GIFT_MONTHS)[number];
+export function giftPriceGbp(tier: 'pro' | 'max', months: GiftMonths) {
+  return months === 12 ? TIERS[tier].priceGbpYearly : Math.round(TIERS[tier].priceGbpMonthly * months * 100) / 100;
+}
+
 /**
- * Minimum tier per feature. Alerts and DMs are Pro and above, except outage and patch
- * notices, which stay free for everyone.
+ * Minimum tier per feature. Free gets one price alert (see RULE_LIMITS), outage and patch notices,
+ * co-ops, groups and the CSV export. The rest of the alerts and DMs are Pro and above.
  */
 export const FEATURES = {
-  'alerts.price': 'pro',
+  'alerts.price': 'free', // free: 1 rule, Pro: 25, Max: 200
   'alerts.anomaly': 'pro',
   'alerts.manipulation': 'pro',
   'alerts.coop_activity': 'pro',
@@ -30,6 +39,7 @@ export const FEATURES = {
   'mmm.custom': 'max',
   'mmm.beta': 'max',
   'api.public_keys': 'max',
+  'groups.compare': 'max',
 } as const satisfies Record<string, Tier>;
 export type Feature = keyof typeof FEATURES;
 

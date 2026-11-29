@@ -82,6 +82,8 @@ const schema = z.object({
   API_KEY_RATE_LIMIT_PER_MIN: z.coerce.number().int().positive().default(600),
   STRIPE_GIFT_PRICE_PRO: z.string().default(''), // one-off price for one month of Pro (gifts)
   STRIPE_GIFT_PRICE_MAX: z.string().default(''),
+  // Optional fixed Stripe price for the guild unlock; without it checkout charges tiers.ts ONE_OFF_GBP inline
+  STRIPE_GUILD_PRICE: z.string().default(''),
 
   BAZAAR_POLL_SECONDS: z.coerce.number().int().min(10).default(30),
   BAZAAR_SNAPSHOT_CRON: z.string().default('0 */2 * * *'), // every 2 hours

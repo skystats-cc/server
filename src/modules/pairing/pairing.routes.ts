@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { requireAuth, requireBot, setSessionCookie } from '../../http/auth.js';
 import { PENDING_COOKIE, signupService } from '../discord/signup.js';
+import { discordRepo } from '../discord/discord.repo.js';
 import { pairingService } from './pairing.service.js';
 
 const idParams = z.object({ pairingId: z.string().uuid() });
@@ -9,10 +10,17 @@ const pollBody = z.object({ secret: z.string().min(20).max(128) });
 const claimBody = z.object({ code: z.string().max(16) });
 
 export const pairingRoutes: FastifyPluginAsync = async (app) => {
-  // Signed up with Discord already? Then claiming this code also links that Discord user.
+  // Signed up with Discord already, or signed in with a Discord-linked account ("link another")?
+  // Then claiming this code also links that Discord user to the new Minecraft account.
   app.post('/v1/pairing', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
     const pending = await signupService.fromRequest(req);
-    const p = await pairingService.create(pending ? { id: pending.discordId, username: pending.discordUsername, name: pending.discordName, avatar: pending.discordAvatar } : undefined);
+    const signedIn = !pending && req.auth?.kind === 'web' ? await discordRepo.forAccount(req.auth.accountId) : null;
+    const discord = pending
+      ? { id: pending.discordId, username: pending.discordUsername, name: pending.discordName, avatar: pending.discordAvatar }
+      : signedIn
+        ? { id: signedIn.discordId, username: signedIn.discordUsername }
+        : undefined;
+    const p = await pairingService.create(discord);
     return reply.code(201).send(p);
   });
 

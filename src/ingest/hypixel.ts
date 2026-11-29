@@ -3,7 +3,7 @@ import { config } from '../lib/config.js';
 import { UpstreamError } from '../lib/errors.js';
 import { CircuitBreaker } from './breaker.js';
 import { TokenBucket } from './ratelimit.js';
-import { bazaarResponseSchema, skyblockProfilesResponseSchema, statusSummarySchema } from './schemas.js';
+import { bazaarResponseSchema, guildResponseSchema, skyblockProfilesResponseSchema, statusSummarySchema } from './schemas.js';
 
 // All Hypixel calls go through here. Keyed calls share one rate limiter.
 const perWindow = config.HYPIXEL_RATE_LIMIT_PER_5MIN;
@@ -35,6 +35,9 @@ export const fetchSkyblockProfiles = (uuid: string) =>
   hypixelGet(`/skyblock/profiles?uuid=${encodeURIComponent(uuid)}`, skyblockProfilesResponseSchema, {
     keyed: true,
   });
+
+/** The guild a player is in (membership and ranks only). Needs HYPIXEL_API_KEY. */
+export const fetchGuildOf = (uuid: string) => hypixelGet(`/guild?player=${encodeURIComponent(uuid)}`, guildResponseSchema, { keyed: true });
 
 export const hasHypixelKey = () => Boolean(config.HYPIXEL_API_KEY);
 
