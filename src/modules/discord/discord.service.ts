@@ -113,6 +113,16 @@ export const discordService = {
     }));
   },
 
+  /** Remove one Minecraft account from your Discord user (not the one you are playing as) */
+  async removeSibling(accountId: string, targetUuid: string) {
+    const d = await discordRepo.forAccount(accountId);
+    const target = d ? (await discordRepo.accountsFor(d.discordId)).find((a) => a.uuid === targetUuid) : undefined;
+    if (!target) throw new AppError(404, 'not_found', 'That account is not linked to your Discord');
+    if (target.accountId === accountId) throw new ConflictError('current_account', 'Switch to another account first, or disconnect Discord');
+    await discordRepo.unlink(target.accountId);
+    await audit.log('user', 'discord.sibling_removed', accountId, { removed: targetUuid });
+  },
+
   /** Web: switch the session to another of your Minecraft accounts (same Discord user) */
   async switchTo(accountId: string, currentSessionId: string, targetUuid: string, userAgent?: string) {
     const d = await discordRepo.forAccount(accountId);

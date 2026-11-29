@@ -22,6 +22,7 @@ import { discordRoutes } from '../modules/discord/discord.routes.js';
 import { insightRoutes } from '../modules/insight/insight.routes.js';
 import { marketRoutes } from '../modules/market/market.routes.js';
 import { modRoutes } from '../modules/mod/mod.routes.js';
+import { buildsRoutes } from '../modules/mod/builds.routes.js';
 import { moneyRoutes } from '../modules/money/money.routes.js';
 import { pairingRoutes } from '../modules/pairing/pairing.routes.js';
 import { playersRoutes } from '../modules/players/players.routes.js';
@@ -121,6 +122,7 @@ export async function buildServer() {
   await app.register(accountsRoutes);
   await app.register(skyblockRoutes);
   await app.register(modRoutes);
+  await app.register(buildsRoutes);
   await app.register(moneyRoutes);
   await app.register(privacyRoutes);
   await app.register(billingRoutes);

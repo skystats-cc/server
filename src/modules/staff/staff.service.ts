@@ -50,15 +50,19 @@ export const staffService = {
     return { counts: c ?? {}, plans: tiers, lateJobs: jobs.filter((j) => j.late).map((j) => j.name), dataQuality: await platformRepo.dataQuality() };
   },
 
-  // ---- trends for the admin graphs: last 30 days, one row per day (zeros filled in)
-  async trends() {
+  // ---- trends for the admin graphs: one row per day (zeros filled in), 7, 30 or 90 days
+  async trends(range: number = 30) {
+    const span = [7, 30, 90].includes(range) ? range : 30;
     const days = (await db.execute(sql`
-      with d as (select generate_series(current_date - 29, current_date, interval '1 day')::date as day)
+      with d as (select generate_series(current_date - (${span}::int - 1), current_date, interval '1 day')::date as day)
       select to_char(d.day, 'YYYY-MM-DD') as day,
              (select count(*) from accounts a where a.created_at::date = d.day)::int as signups,
              (select count(distinct s.account_id) from play_sessions s where s.started_at::date = d.day)::int as "activePlayers",
              (select count(*) from play_sessions s where s.started_at::date = d.day)::int as sessions,
-             (select count(*) from audit_log l where l.actor = 'staff' and l.at::date = d.day)::int as "staffActions"
+             (select count(*) from audit_log l where l.actor = 'staff' and l.at::date = d.day)::int as "staffActions",
+             (select count(*) from pairings p where p.created_at::date = d.day)::int as "pairingsStarted",
+             (select count(*) from pairings p where p.created_at::date = d.day and p.status <> 'pending')::int as "pairingsClaimed",
+             (select count(*) from discord_identities i where i.linked_at::date = d.day)::int as "discordLinks"
       from d order by d.day`)) as unknown as Row[];
     const modVersions = (await db.execute(sql`
       select coalesce(mod_version, 'none yet') as version, count(*)::int as players
@@ -68,7 +72,49 @@ export const staffService = {
              (select count(*) from accounts)::int as total,
              (select count(*) from discord_identities)::int as "discordLinked",
              (select count(*) from accounts where mod_last_seen_at is not null)::int as "everUsedMod"`)) as unknown as Row[];
-    return { days, modVersions, funnel: feat ?? {} };
+
+    // Where people give up: each step counts people who got that far in the window
+    const [f] = (await db.execute(sql`
+      with w as (select now() - (${span}::int * interval '1 day') as since)
+      select
+        (select count(*) from pairings, w where created_at >= w.since)::int as "codesShown",
+        (select count(*) from pairings, w where created_at >= w.since and status <> 'pending')::int as "codesClaimed",
+        (select count(*) from pairings, w where created_at >= w.since and status = 'pending' and expires_at < now())::int as "codesExpired",
+        (select count(*) from discord_signups)::int as "discordWaiting",
+        (select count(*) from accounts, w where created_at >= w.since)::int as "accountsCreated",
+        (select count(*) from accounts, w where created_at >= w.since and mod_last_seen_at is not null)::int as "usedMod",
+        (select count(*) from accounts, w where created_at >= w.since and exists (select 1 from play_sessions s where s.account_id = accounts.id))::int as "played",
+        (select count(*) from accounts, w where created_at >= w.since and exists (select 1 from discord_identities i where i.account_id = accounts.id))::int as "linkedDiscord",
+        (select count(*) from accounts, w where created_at >= w.since and mod_last_seen_at > now() - interval '7 days')::int as "activeNow",
+        (select count(*) from accounts a, w where a.created_at >= w.since and exists (select 1 from entitlements e where e.account_id = a.id and e.status in ('active', 'trialing') and e.tier <> 'free'))::int as paying`)) as unknown as Row[];
+    const n = (k: string) => Number(f?.[k] ?? 0);
+    const steps = [
+      { key: 'codes', label: 'Opened the link page', count: n('codesShown'), note: 'a pairing code was shown' },
+      { key: 'claimed', label: 'Entered the code in the mod', count: n('codesClaimed'), note: `${n('codesExpired')} codes expired unused` },
+      { key: 'accounts', label: 'Account created', count: n('accountsCreated'), note: 'Minecraft ownership proven' },
+      { key: 'mod', label: 'Mod connected', count: n('usedMod'), note: 'the mod has phoned home' },
+      { key: 'played', label: 'Played a tracked session', count: n('played'), note: 'at least one play session' },
+      { key: 'active', label: 'Still active this week', count: n('activeNow'), note: 'mod seen in the last 7 days' },
+      { key: 'paying', label: 'On Pro or Max', count: n('paying'), note: 'active paid plan' },
+    ].map((st, i, all) => ({ ...st, ofPrevious: i === 0 || all[i - 1]!.count === 0 ? null : Math.round((st.count / all[i - 1]!.count) * 1000) / 10 }));
+
+    const hours = (await db.execute(sql`
+      select extract(hour from created_at at time zone 'UTC')::int as hour, count(*)::int as signups
+      from accounts where created_at > now() - interval '30 days' group by 1 order by 1`)) as unknown as Row[];
+    const [ret] = (await db.execute(sql`
+      select count(*)::int as cohort,
+             count(*) filter (where mod_last_seen_at > now() - interval '7 days')::int as retained
+      from accounts where created_at between now() - interval '14 days' and now() - interval '7 days'`)) as unknown as Row[];
+    return {
+      range: span,
+      days,
+      modVersions,
+      funnel: feat ?? {},
+      steps,
+      pendingDiscordSignups: n('discordWaiting'),
+      signupHours: Array.from({ length: 24 }, (_, h) => ({ hour: h, signups: Number(hours.find((r) => r.hour === h)?.signups ?? 0) })),
+      retention: { cohort: Number(ret?.cohort ?? 0), retained: Number(ret?.retained ?? 0) },
+    };
   },
 
   // ---- server dashboard: laptop, API process, database and queues

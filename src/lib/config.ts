@@ -89,6 +89,8 @@ const schema = z.object({
   // The worker times a request to the public API this often; empty URL = PUBLIC_WEB_URL + /v1/api/status
   API_PROBE_SECONDS: z.coerce.number().int().min(15).default(60),
   API_PROBE_URL: z.string().default(''),
+  // Where uploaded mod jars are stored (mount a volume here in production)
+  MOD_FILES_DIR: z.string().default('./data/mod-files'),
 
   // Local development only: /v1/dev/login signs in as a dev account with Max + staff. Never in production.
   DEV_LOGIN: z

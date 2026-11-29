@@ -61,6 +61,12 @@ export const discordRoutes: FastifyPluginAsync = async (app) => {
     accounts: await discordService.siblings(req.auth!.accountId),
   }));
 
+  app.delete('/v1/me/accounts/:uuid', { preHandler: requireAuth('web'), config: strict }, async (req, reply) => {
+    const { uuid } = switchBody.parse(req.params);
+    await discordService.removeSibling(req.auth!.accountId, uuid);
+    return reply.code(204).send();
+  });
+
   app.post('/v1/me/switch', { preHandler: requireAuth('web'), config: strict }, async (req, reply) => {
     const { uuid } = switchBody.parse(req.body ?? {});
     // The route sets the new cookie; return the account the browser is now signed in as

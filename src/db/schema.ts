@@ -795,3 +795,22 @@ export const announcements = pgTable('announcements', {
   createdBy: uuid('created_by').references(() => accounts.id, { onDelete: 'set null' }),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
+
+// Mod jars uploaded by staff: one per (mod version, Minecraft version). Files live on disk (MOD_FILES_DIR).
+export const modBuilds = pgTable(
+  'mod_builds',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    version: text('version').notNull(),
+    minecraftVersion: text('minecraft_version').notNull(),
+    channel: text('channel').notNull().default('release'), // release | beta
+    filename: text('filename').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    sha256: text('sha256').notNull(),
+    notes: text('notes'),
+    downloads: integer('downloads').notNull().default(0),
+    uploadedBy: uuid('uploaded_by').references(() => accounts.id, { onDelete: 'set null' }),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('mod_builds_version_mc_idx').on(t.version, t.minecraftVersion)],
+);
