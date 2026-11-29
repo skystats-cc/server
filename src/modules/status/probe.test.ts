@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rangeSpec } from './probe.js';
+import { rangeSpec } from './ranges.js';
 
 describe('API latency views', () => {
   it('keeps each view to a sensible number of points', () => {
