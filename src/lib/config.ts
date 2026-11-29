@@ -86,6 +86,12 @@ const schema = z.object({
   BAZAAR_POLL_SECONDS: z.coerce.number().int().min(10).default(30),
   BAZAAR_SNAPSHOT_CRON: z.string().default('0 */2 * * *'), // every 2 hours
   STATUS_POLL_SECONDS: z.coerce.number().int().min(30).default(60),
+
+  // Local development only: /v1/dev/login signs in as a dev account with Max + staff. Never in production.
+  DEV_LOGIN: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -95,6 +101,12 @@ if (!parsed.success) {
 }
 
 export const config = parsed.data;
+if (config.DEV_LOGIN && config.NODE_ENV === 'production') {
+  console.error('DEV_LOGIN=true is not allowed when NODE_ENV=production');
+  process.exit(1);
+}
 export const isDev = config.NODE_ENV === 'development';
+/** Local /v1/dev/login (modules/dev). Never on in production. */
+export const devLoginEnabled = () => config.DEV_LOGIN && config.NODE_ENV !== 'production';
 export const cookieSecure =
   config.SESSION_COOKIE_SECURE === 'auto' ? config.NODE_ENV === 'production' : config.SESSION_COOKIE_SECURE === 'true';

@@ -9,6 +9,7 @@ import { AppError } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
 import { httpDuration } from '../lib/metrics.js';
 import { captureError } from '../lib/sentry.js';
+import { devRoutes } from '../modules/dev/dev.routes.js';
 import { staffRoutes } from '../modules/staff/staff.routes.js';
 import { guildRoutes } from '../modules/platform/guilds.routes.js';
 import { platformRoutes } from '../modules/platform/platform.routes.js';
@@ -132,6 +133,7 @@ export async function buildServer() {
   await app.register(platformRoutes);
   await app.register(guildRoutes);
   await app.register(staffRoutes);
+  await app.register(devRoutes);
   // Register new module routes here.
 
   return app;
