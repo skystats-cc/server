@@ -15,9 +15,9 @@ const DAYS = 30;
 
 export const signupService = {
   /** Create or refresh the sign-up for this Discord user; returns the cookie token */
-  async start(discord: { id: string; username: string | null }) {
+  async start(discord: { id: string; username: string | null; name?: string | null; avatar?: string | null }) {
     const token = newToken('ssp');
-    const values = { discordUsername: discord.username, tokenHash: sha256(token), expiresAt: new Date(Date.now() + DAYS * 86_400_000) };
+    const values = { discordUsername: discord.username, discordName: discord.name ?? null, discordAvatar: discord.avatar ?? null, tokenHash: sha256(token), expiresAt: new Date(Date.now() + DAYS * 86_400_000) };
     await db
       .insert(discordSignups)
       .values({ discordId: discord.id, ...values })

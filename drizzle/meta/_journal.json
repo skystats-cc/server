@@ -92,6 +92,13 @@
       "when": 1795962018280,
       "tag": "0012_mod_builds",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795962134916,
+      "tag": "0013_discord_profile_in_signup",
+      "breakpoints": true
     }
   ]
 }

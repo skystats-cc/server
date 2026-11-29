@@ -58,7 +58,7 @@ export const discordService = {
 
     const [primary] = await discordRepo.accountsFor(user.id);
     // New to SkyStats: sign them up with Discord now; they pair Minecraft on the next page
-    if (!primary) return { redirect: '/link?discord=signed_up', pendingToken: await signupService.start({ id: user.id, username: user.username }) };
+    if (!primary) return { redirect: '/link?discord=signed_up', pendingToken: await signupService.start({ id: user.id, username: user.username, name: user.global_name, avatar: user.avatar }) };
     await discordRepo.refreshProfile(user.id, { username: user.username, name: user.global_name, avatar: user.avatar });
     await discordRepo.touchLogin(primary.accountId);
     const session = await accountsService.issueSession(primary.accountId, 'web', userAgent);

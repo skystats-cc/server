@@ -144,6 +144,8 @@ export const pairings = pgTable('pairings', {
   // Set when the pairing was started from Discord (/link): claiming it also links this Discord user
   discordId: text('discord_id'),
   discordUsername: text('discord_username'),
+  discordName: text('discord_name'),
+  discordAvatar: text('discord_avatar'),
 });
 
 // ---------------------------------------------------------------------------
@@ -780,6 +782,8 @@ export const discordSignups = pgTable('discord_signups', {
   id: uuid('id').primaryKey().defaultRandom(),
   discordId: text('discord_id').notNull().unique(),
   discordUsername: text('discord_username'),
+  discordName: text('discord_name'),
+  discordAvatar: text('discord_avatar'),
   tokenHash: text('token_hash').notNull().unique(),
   createdAt: ts('created_at').notNull().defaultNow(),
   expiresAt: ts('expires_at').notNull(),

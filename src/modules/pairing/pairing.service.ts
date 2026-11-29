@@ -15,7 +15,7 @@ const POLL_SECONDS = 2;
 
 export const pairingService = {
   /** Website (or the bot for /link): create a code to show. The secret authorizes polling. */
-  async create(discord?: { id: string; username: string | null }) {
+  async create(discord?: { id: string; username: string | null; name?: string | null; avatar?: string | null }) {
     const secret = randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + TTL_MS);
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -79,7 +79,7 @@ export const pairingService = {
     // Started from Discord (/link): link that Discord user too
     if (linked.discordId) {
       await discordService
-        .linkAccount(accountId, { id: linked.discordId, username: linked.discordUsername ?? '' }, 'bot')
+        .linkAccount(accountId, { id: linked.discordId, username: linked.discordUsername ?? '', global_name: linked.discordName, avatar: linked.discordAvatar }, 'bot')
         .catch((err) => logger.info({ err: (err as Error).message }, 'discord link from pairing skipped'));
     }
     return { linked: true as const, account: await accountsService.get(accountId) };
