@@ -5,7 +5,7 @@ import { alertsService } from '../alerts/alerts.service.js';
 import { entitlementsService } from '../entitlements/entitlements.service.js';
 import { atLeast, effectiveTier, visibleFrom } from '../entitlements/tiers.js';
 import { marketRepo } from '../market/market.repo.js';
-import { ACHIEVEMENTS, consistency, earnedAchievements, guessPoints, longestStreak, pickForDay, predictionPoints, type AchievementKey } from './rules.js';
+import { ACHIEVEMENTS, consistency, earnedAchievements, earnedPercent, guessPoints, longestStreak, pickForDay, predictionPoints, type AchievementKey } from './rules.js';
 import { socialRepo } from './social.repo.js';
 
 const DAY = 86_400_000;
@@ -121,8 +121,16 @@ export const socialService = {
     return granted;
   },
   async achievements(accountId: string) {
-    const got = new Map((await socialRepo.achievementsOf(accountId)).map((a) => [a.key, a.earnedAt]));
-    return { achievements: (Object.keys(ACHIEVEMENTS) as AchievementKey[]).map((k) => ({ key: k, ...ACHIEVEMENTS[k], earnedAt: got.get(k) ?? null })) };
+    const [mine, rates] = await Promise.all([socialRepo.achievementsOf(accountId), socialRepo.achievementRates()]);
+    const got = new Map(mine.map((a) => [a.key, a.earnedAt]));
+    return {
+      achievements: (Object.keys(ACHIEVEMENTS) as AchievementKey[]).map((k) => ({
+        key: k,
+        ...ACHIEVEMENTS[k],
+        earnedAt: got.get(k) ?? null,
+        earnedPercent: earnedPercent(rates.counts.get(k) ?? 0, rates.total),
+      })),
+    };
   },
   /** Badges for a public profile: supporter only when the player shows their plan */
   async publicBadges(accountId: string, showTierRole: boolean) {

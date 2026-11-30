@@ -51,6 +51,12 @@ export function earnedAchievements(input: {
   return out;
 }
 
+/** Share of all accounts holding an achievement, 0-100 to two decimal places (so rare ones don't round to 0) */
+export function earnedPercent(holders: number, totalAccounts: number) {
+  if (totalAccounts <= 0) return 0;
+  return Math.round((Math.min(holders, totalAccounts) / totalAccounts) * 10000) / 100;
+}
+
 /** Guess-the-price: 100 points for exact, falling to 0 at 50% off (log scale) */
 export function guessPoints(guess: number, actual: number) {
   if (guess <= 0 || actual <= 0) return 0;

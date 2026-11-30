@@ -106,6 +106,14 @@ export const socialRepo = {
     if (keys.length === 0) return [];
     return db.insert(achievements).values(keys.map((key) => ({ accountId, key }))).onConflictDoNothing().returning();
   },
+  /** How many accounts hold each achievement, plus the total account count (for the % shown beside each one) */
+  async achievementRates() {
+    const [counts, [total]] = await Promise.all([
+      db.select({ key: achievements.key, holders: sql<number>`count(*)::int` }).from(achievements).groupBy(achievements.key),
+      db.select({ n: sql<number>`count(*)::int` }).from(accounts),
+    ]);
+    return { counts: new Map(counts.map((c) => [c.key, c.holders])), total: total?.n ?? 0 };
+  },
   achievementsOf: (accountId: string) => db.select().from(achievements).where(eq(achievements.accountId, accountId)).orderBy(asc(achievements.earnedAt)),
 
   // ---- wrapped ----
